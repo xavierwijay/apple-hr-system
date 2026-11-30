@@ -93,6 +93,45 @@ class EmployeeControllerTest extends TestCase
         $this->assertDatabaseCount('employees', 0);
     }
 
+    public function test_admin_cannot_create_employee_with_a_fractional_salary(): void
+    {
+        $token = $this->loginAs(User::factory()->create(['role' => 'admin']));
+
+        $this->withToken($token)
+            ->postJson('/api/v1/employees', $this->employeeData(['salary' => 150000.75]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['salary']);
+
+        $this->assertDatabaseCount('employees', 0);
+    }
+
+    public function test_admin_cannot_create_employee_with_a_negative_salary(): void
+    {
+        $token = $this->loginAs(User::factory()->create(['role' => 'admin']));
+
+        $this->withToken($token)
+            ->postJson('/api/v1/employees', $this->employeeData(['salary' => -1]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['salary']);
+
+        $this->assertDatabaseCount('employees', 0);
+    }
+
+    public function test_admin_can_create_employee_with_zero_salary(): void
+    {
+        $token = $this->loginAs(User::factory()->create(['role' => 'admin']));
+
+        $this->withToken($token)
+            ->postJson('/api/v1/employees', $this->employeeData(['salary' => 0]))
+            ->assertCreated()
+            ->assertJsonPath('data.salary', 0);
+
+        $this->assertDatabaseHas('employees', [
+            'employee_id' => 'AAPL-103',
+            'salary' => 0,
+        ]);
+    }
+
     private function loginAs(User $user): string
     {
         $token = $this->postJson('/api/v1/auth/login', [
