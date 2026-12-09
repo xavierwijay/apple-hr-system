@@ -16,3 +16,9 @@
 /backend/public/build/
 /backend/public/hot
 /backend/public/storage
+/node_modules/
+/backend/node_modules/
+/backend/.mongodb/
+/backend/.mongodb-binaries/
+/backend/database/employees-import.json
+/deliverables/apple-hr-laravel-before-cpmk3.zip

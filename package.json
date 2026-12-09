@@ -1,0 +1,17 @@
+{
+    "name": "apple-hr-system",
+    "version": "3.0.0",
+    "private": true,
+    "type": "module",
+    "engines": { "node": ">=22.13.0" },
+    "workspaces": ["backend", "frontend"],
+    "scripts": {
+        "dev": "node backend/dev.js",
+        "build": "npm run build --workspace=frontend",
+        "start": "npm run start --workspace=backend",
+        "test": "npm run test --workspace=backend",
+        "db": "npm run db --workspace=backend",
+        "seed": "npm run seed --workspace=backend",
+        "import:employees": "npm run import:employees --workspace=backend"
+    }
+}

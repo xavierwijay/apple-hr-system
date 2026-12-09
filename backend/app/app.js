@@ -1,0 +1,105 @@
+import express from 'express';
+import { ObjectId } from 'mongodb';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { serializeEmployee, validateEmployee } from './employees.js';
+
+export function createApp(database, { serveFrontend = true } = {}) {
+    const app = express();
+    const employees = database.collection('employees');
+    app.disable('x-powered-by');
+    app.use(express.json({ limit: '32kb' }));
+
+    app.get('/api/health', async (request, response) => {
+        await database.command({ ping: 1 });
+        response.json({ status: 'ok', database: 'mongodb' });
+    });
+
+    app.param('id', (request, response, next, id) => {
+        if (!/^[a-f\d]{24}$/i.test(id)) {
+            return response.status(404).json({ message: 'Employee not found.' });
+        }
+        request.employeeId = new ObjectId(id);
+        next();
+    });
+
+    app.get('/api/v1/employees', async (request, response) => {
+        const records = await employees.find().sort({ created_at: -1, _id: -1 }).toArray();
+        response.json({ data: records.map(serializeEmployee) });
+    });
+
+    app.get('/api/v1/employees/:id', async (request, response) => {
+        const employee = await employees.findOne({ _id: request.employeeId });
+        if (!employee) {
+            return response.status(404).json({ message: 'Employee not found.' });
+        }
+        response.json({ data: serializeEmployee(employee) });
+    });
+
+    function validateRequest(request, response, next) {
+        const { data, errors } = validateEmployee(request.body);
+        if (Object.keys(errors).length) {
+            return response.status(422).json({ message: 'Please check the employee details.', errors });
+        }
+        request.employeeData = data;
+        next();
+    }
+
+    app.post('/api/v1/employees', validateRequest, async (request, response) => {
+        const now = new Date();
+        const employee = { ...request.employeeData, created_at: now, updated_at: now };
+        const { insertedId } = await employees.insertOne(employee);
+        response.status(201).json({ data: serializeEmployee({ ...employee, _id: insertedId }) });
+    });
+
+    app.put('/api/v1/employees/:id', validateRequest, async (request, response) => {
+        const employee = await employees.findOneAndUpdate(
+            { _id: request.employeeId },
+            { $set: { ...request.employeeData, updated_at: new Date() } },
+            { returnDocument: 'after' },
+        );
+        if (!employee) {
+            return response.status(404).json({ message: 'Employee not found.' });
+        }
+        response.json({ data: serializeEmployee(employee) });
+    });
+
+    app.delete('/api/v1/employees/:id', async (request, response) => {
+        const { deletedCount } = await employees.deleteOne({ _id: request.employeeId });
+        if (!deletedCount) {
+            return response.status(404).json({ message: 'Employee not found.' });
+        }
+        response.status(204).end();
+    });
+
+    app.use('/api', (request, response) => response.status(404).json({ message: 'Endpoint not found.' }));
+
+    const frontendDirectory = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+    if (serveFrontend && existsSync(`${frontendDirectory}/index.html`)) {
+        app.use(express.static(frontendDirectory));
+        app.get('/', (request, response) => response.sendFile(`${frontendDirectory}/index.html`));
+    }
+
+    app.use((request, response) => response.status(404).json({ message: 'Endpoint not found.' }));
+    app.use((error, request, response, next) => {
+        if (response.headersSent) {
+            return next(error);
+        }
+        if (error.code === 11000) {
+            return response.status(422).json({
+                message: 'Please check the employee details.',
+                errors: { employee_id: ['This employee ID is already in use.'] },
+            });
+        }
+        if (error.type === 'entity.parse.failed') {
+            return response.status(400).json({ message: 'Request body must be valid JSON.' });
+        }
+        if (error.type === 'entity.too.large') {
+            return response.status(413).json({ message: 'Request body is too large.' });
+        }
+        console.error('API request failed:', error.name);
+        response.status(503).json({ message: 'The database is unavailable. Please try again.' });
+    });
+
+    return app;
+}

@@ -71,82 +71,15 @@
     }
 }
 
-/* CPMK 2 React directory */
+/* Employee directory */
 #app {
     min-height: 100vh;
 }
 
-.hr-login-page,
 .hr-app-shell,
 .hr-dialog-backdrop {
     color: #1d1d1f;
     font-family: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-.hr-login-page {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    padding: 28px clamp(20px, 5vw, 76px) 22px;
-    background: #f5f5f7;
-}
-
-.hr-login-topline,
-.hr-login-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: #6e6e73;
-    font-size: 11px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-}
-
-.hr-login-topline > span:first-child {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    color: #1d1d1f;
-    font-size: 14px;
-    font-weight: 650;
-    letter-spacing: -.02em;
-    text-transform: none;
-}
-
-.hr-login-layout {
-    width: min(1120px, 100%);
-    flex: 1;
-    display: grid;
-    grid-template-columns: 1.08fr .92fr;
-    align-items: center;
-    gap: clamp(28px, 6vw, 82px);
-    margin: 38px auto;
-}
-
-.hr-login-story {
-    min-height: 500px;
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: clamp(34px, 5vw, 68px);
-    border-radius: 30px;
-    color: #fff;
-    background: radial-gradient(ellipse at 85% 13%, rgba(255,255,255,.15), transparent 28%), linear-gradient(145deg, #232326, #09090a 72%);
-    box-shadow: 0 25px 60px rgba(20, 20, 25, .12);
-}
-
-.hr-login-story::after {
-    content: "";
-    position: absolute;
-    width: 390px;
-    height: 390px;
-    right: -240px;
-    bottom: -240px;
-    border: 1px solid rgba(255,255,255,.18);
-    border-radius: 50%;
-    box-shadow: 0 0 0 32px rgba(255,255,255,.025), 0 0 0 64px rgba(255,255,255,.02), 0 0 0 96px rgba(255,255,255,.015);
 }
 
 .hr-eyebrow {
@@ -156,10 +89,6 @@
     font-weight: 700;
     letter-spacing: .15em;
     line-height: 1.4;
-}
-
-.hr-login-story .hr-eyebrow {
-    color: #a1a1a6;
 }
 
 .hr-eyebrow-dot,
@@ -173,77 +102,6 @@
     box-shadow: 0 0 0 4px rgba(57,184,120,.12);
 }
 
-.hr-login-story h1 {
-    margin: 23px 0 18px;
-    color: white;
-    font-size: clamp(44px, 6vw, 76px);
-    font-weight: 620;
-    letter-spacing: -.075em;
-    line-height: .99;
-}
-
-.hr-login-story h1 em {
-    color: #a7a7ad;
-    font-style: normal;
-}
-
-.hr-login-story > p {
-    max-width: 335px;
-    margin: 0;
-    color: #b5b5bb;
-    font-size: 15px;
-    line-height: 1.75;
-}
-
-.hr-login-footnote {
-    margin-top: 68px;
-    color: #89898f;
-    font-size: 11px;
-    letter-spacing: .02em;
-}
-
-.hr-login-card {
-    width: min(100%, 410px);
-    margin: 0 auto;
-    padding: 18px 4px;
-}
-
-.hr-login-card-heading {
-    margin-bottom: 32px;
-}
-
-.hr-lock-icon {
-    width: 42px;
-    height: 42px;
-    display: grid;
-    place-items: center;
-    margin-bottom: 28px;
-    border: 1px solid #dedee2;
-    border-radius: 14px;
-    background: white;
-}
-
-.hr-lock-icon span {
-    width: 14px;
-    height: 12px;
-    position: relative;
-    border: 1.7px solid #1d1d1f;
-    border-radius: 3px;
-}
-
-.hr-lock-icon span::before {
-    content: "";
-    position: absolute;
-    width: 7px;
-    height: 7px;
-    left: 2px;
-    top: -8px;
-    border: 1.7px solid #1d1d1f;
-    border-bottom: 0;
-    border-radius: 8px 8px 0 0;
-}
-
-.hr-login-card h2,
 .hr-dialog h2 {
     margin: 8px 0 6px;
     color: #1d1d1f;
@@ -349,49 +207,6 @@
     background: #f7f7f8;
 }
 
-.hr-login-button {
-    width: 100%;
-    min-height: 48px;
-    justify-content: space-between;
-    margin-top: 25px;
-    padding: 0 17px 0 19px;
-    font-size: 13px;
-}
-
-.hr-demo-accounts {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin-top: 23px;
-    padding-top: 17px;
-    border-top: 1px solid #e6e6e9;
-}
-
-.hr-demo-accounts > span {
-    margin-right: auto;
-    color: #929297;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .12em;
-}
-
-.hr-demo-accounts button {
-    padding: 6px 10px;
-    border: 1px solid #e2e2e6;
-    border-radius: 999px;
-    color: #45454a;
-    background: transparent;
-    cursor: pointer;
-    font: inherit;
-    font-size: 10px;
-    font-weight: 600;
-}
-
-.hr-demo-accounts button:hover {
-    border-color: #aaaab0;
-    background: white;
-}
-
 .hr-alert {
     margin: 0 0 15px;
     padding: 11px 13px;
@@ -401,13 +216,6 @@
     background: #fff4f3;
     font-size: 12px;
     line-height: 1.5;
-}
-
-.hr-login-footer {
-    padding-top: 16px;
-    border-top: 1px solid #e3e3e6;
-    font-size: 9px;
-    letter-spacing: .09em;
 }
 
 .hr-app-shell {
@@ -457,39 +265,13 @@
     letter-spacing: .1em;
 }
 
-.hr-topbar-right,
-.hr-user-chip {
+.hr-topbar-right {
     display: flex;
     align-items: center;
 }
 
 .hr-topbar-right {
     gap: 20px;
-}
-
-.hr-user-chip {
-    gap: 10px;
-}
-
-.hr-user-chip > div:last-child {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.hr-user-chip strong {
-    max-width: 185px;
-    overflow: hidden;
-    color: #333337;
-    font-size: 11px;
-    font-weight: 650;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.hr-user-chip span {
-    color: #85858a;
-    font-size: 10px;
 }
 
 .hr-avatar {
@@ -536,10 +318,6 @@
     border-color: #e6e6e9;
     color: #202023;
     background: #fff;
-}
-
-.hr-logout {
-    color: #68686d;
 }
 
 .hr-main {
@@ -660,29 +438,6 @@
 
 .hr-metric-dark > p {
     color: #a6a6ab;
-}
-
-.hr-metric-access {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-top: 16px;
-    color: #242427;
-    font-size: 19px;
-    font-weight: 620;
-    letter-spacing: -.04em;
-}
-
-.hr-role-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #96969b;
-}
-
-.hr-role-admin {
-    background: #39b878;
-    box-shadow: 0 0 0 4px rgba(57,184,120,.12);
 }
 
 .hr-directory-card {
@@ -990,54 +745,7 @@
     animation: hr-dialog-in .18s ease-out;
 }
 
-.hr-loading-screen {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 13px;
-    color: #77777d;
-    background: #f5f5f7;
-    font-size: 12px;
-}
-
-.hr-loading-screen svg {
-    color: #1d1d1f;
-}
-
 @media (max-width: 760px) {
-    .hr-login-page {
-        padding: 21px 20px 16px;
-    }
-
-    .hr-login-layout {
-        grid-template-columns: 1fr;
-        gap: 24px;
-        margin: 24px auto;
-    }
-
-    .hr-login-story {
-        min-height: 320px;
-        padding: 31px;
-    }
-
-    .hr-login-story h1 {
-        font-size: clamp(43px, 11vw, 62px);
-    }
-
-    .hr-login-footnote {
-        margin-top: 34px;
-    }
-
-    .hr-login-card {
-        width: min(440px, 100%);
-        padding: 15px 4px 24px;
-    }
-
-    .hr-login-footer span:last-child {
-        display: none;
-    }
 
     .hr-topbar {
         height: 60px;
@@ -1050,10 +758,6 @@
 
     .hr-topbar-right {
         gap: 9px;
-    }
-
-    .hr-user-chip > div:last-child {
-        display: none;
     }
 
     .hr-main {
@@ -1106,14 +810,6 @@
 }
 
 @media (max-width: 460px) {
-    .hr-login-topline > span:last-child {
-        font-size: 8px;
-    }
-
-    .hr-login-story {
-        min-height: 285px;
-        padding: 26px;
-    }
 
     .hr-welcome-row {
         flex-direction: column;
@@ -1127,10 +823,6 @@
 
     .hr-metric-bottom strong {
         font-size: 31px;
-    }
-
-    .hr-metric-access {
-        font-size: 16px;
     }
 
     .hr-updated {
@@ -1156,4 +848,15 @@
         padding: 21px;
         border-radius: 19px;
     }
+}
+
+.hr-directory-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 16px 28px;
+    color: #a12c2c;
+    background: #fff1f1;
 }
