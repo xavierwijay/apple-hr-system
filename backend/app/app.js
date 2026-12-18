@@ -2,6 +2,7 @@ import express from 'express';
 import { ObjectId } from 'mongodb';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { registerAuth } from './auth.js';
 import { serializeEmployee, validateEmployee } from './employees.js';
 
 export function createApp(database, { serveFrontend = true } = {}) {
@@ -15,6 +16,8 @@ export function createApp(database, { serveFrontend = true } = {}) {
         response.json({ status: 'ok', database: 'mongodb' });
     });
 
+    registerAuth(app, database);
+
     app.param('id', (request, response, next, id) => {
         if (!/^[a-f\d]{24}$/i.test(id)) {
             return response.status(404).json({ message: 'Employee not found.' });
@@ -25,7 +28,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
 
     app.get('/api/v1/employees', async (request, response) => {
         const records = await employees.find().sort({ created_at: -1, _id: -1 }).toArray();
-        response.json({ data: records.map(serializeEmployee) });
+        response.json({ data: records.map((employee) => serializeEmployee(employee, request.user.role)) });
     });
 
     app.get('/api/v1/employees/:id', async (request, response) => {
@@ -33,7 +36,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         if (!employee) {
             return response.status(404).json({ message: 'Employee not found.' });
         }
-        response.json({ data: serializeEmployee(employee) });
+        response.json({ data: serializeEmployee(employee, request.user.role) });
     });
 
     function validateRequest(request, response, next) {
@@ -49,7 +52,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         const now = new Date();
         const employee = { ...request.employeeData, created_at: now, updated_at: now };
         const { insertedId } = await employees.insertOne(employee);
-        response.status(201).json({ data: serializeEmployee({ ...employee, _id: insertedId }) });
+        response.status(201).json({ data: serializeEmployee({ ...employee, _id: insertedId }, request.user.role) });
     });
 
     app.put('/api/v1/employees/:id', validateRequest, async (request, response) => {
@@ -61,7 +64,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         if (!employee) {
             return response.status(404).json({ message: 'Employee not found.' });
         }
-        response.json({ data: serializeEmployee(employee) });
+        response.json({ data: serializeEmployee(employee, request.user.role) });
     });
 
     app.delete('/api/v1/employees/:id', async (request, response) => {
@@ -85,7 +88,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         if (response.headersSent) {
             return next(error);
         }
-        if (error.code === 11000) {
+        if (error.code === 11000 && error.keyPattern?.employee_id) {
             return response.status(422).json({
                 message: 'Please check the employee details.',
                 errors: { employee_id: ['This employee ID is already in use.'] },

@@ -1,6 +1,6 @@
-# Apple HR System — CPMK 3
+# Apple HR System
 
-Aplikasi CRUD data karyawan dengan **React + Express (Node.js) + MongoDB**. Halaman direktori langsung terbuka tanpa login, token, atau pembagian hak akses admin/user.
+Direktori karyawan berbasis **React, Express (Node.js), dan MongoDB**. Admin HR dapat mengelola profil dan gaji. Staf hanya dapat membaca dan mencari profil tanpa informasi gaji. API memeriksa hak akses pada setiap permintaan.
 
 ## Panduan cepat untuk komputer ini
 
@@ -14,9 +14,9 @@ Dependensi dan MongoDB lokal sudah disiapkan saat konversi. Untuk menjalankan ap
    npm run dev
    ```
 
-3. Tunggu sampai muncul pesan `MongoDB ready`, `Apple HR API`, dan alamat `Local` dari Vite.
+3. Tunggu sampai muncul pesan `Apple HR API` dan alamat `Local` dari Vite. Untuk MongoDB lokal, tunggu juga pesan `MongoDB ready`.
 4. Buka browser, lalu kunjungi **[Apple HR System](http://127.0.0.1:5173)**.
-5. Halaman daftar karyawan langsung terbuka. Tidak perlu login.
+5. Saat pertama kali menggunakan database ini, buka terminal kedua di folder proyek dan jalankan `npm run accounts`. Masuk dengan email dan kata sandi yang ditampilkan di terminal.
 
 Biarkan terminal tetap terbuka selama memakai aplikasi. Jika aplikasi sudah berjalan, cukup buka alamatnya di browser; jangan menjalankan server kedua.
 
@@ -52,6 +52,19 @@ Pada peluncuran pertama, pengelola MongoDB lokal mengunduh binary MongoDB 8.0.17
 
 Untuk menghentikan ketiga proses, tekan **Ctrl+C** pada terminal `npm run dev`. Jangan hapus folder `backend/.mongodb` jika ingin mempertahankan data.
 
+## Akun dan hak akses
+
+Saat MongoDB aktif, jalankan `npm run accounts` untuk membuat dua akun contoh di database yang dipilih oleh `backend/.env`. Simpan kata sandi acak yang ditampilkan sekali untuk setiap akun baru. Menjalankan ulang perintah ini tidak mengubah akun lama.
+
+| Akun | Peran | Akses |
+|---|---|---|
+| `admin@apple.com` | Admin HR | Lihat gaji, baca, tambah, ubah, dan hapus data karyawan |
+| `user@apple.com` | Staf | Baca direktori dan cari profil tanpa data gaji |
+
+Untuk membuat akun lain, jalankan `npm run accounts -- user nama@example.com "Nama Lengkap"`. Ganti `user` dengan `admin` untuk membuat akun Admin HR. Jika pemilik akun lupa kata sandi, pengelola server dapat menjalankan `npm run accounts -- reset nama@example.com`.
+
+Klik profil di kanan atas untuk mengganti kata sandi. Perubahan atau reset kata sandi mencabut semua sesi akun tersebut. Klik **Sign out** untuk mengakhiri sesi saat ini. Sesi berlaku delapan jam. Untuk penggunaan publik, gunakan HTTPS dan set `NODE_ENV=production` agar cookie sesi hanya dikirim melalui HTTPS. Gunakan data fiktif untuk demonstrasi portofolio.
+
 ## Menggunakan fitur CRUD
 
 | Kegiatan | Langkah |
@@ -77,7 +90,7 @@ Jika kolom aksi belum terlihat pada layar sempit, geser tabel ke kanan. ID karya
 | Daftar karyawan kosong di komputer baru | Tambahkan data lewat form, atau jalankan `npm run seed` dari terminal kedua saat aplikasi aktif. |
 | `This employee ID is already in use.` | Gunakan ID karyawan lain atau edit record yang sudah memiliki ID tersebut. |
 
-Versi CPMK 3 dijalankan melalui npm. Tidak diperlukan perintah `php artisan`, Composer, maupun layanan MySQL/MariaDB untuk menjalankan versi ini.
+Aplikasi dijalankan melalui npm. Tidak diperlukan perintah `php artisan`, Composer, maupun layanan MySQL/MariaDB untuk menjalankan versi ini.
 
 ## Data awal dan impor
 
@@ -117,6 +130,11 @@ Field karyawan: `employee_id`, `nama`, `role_title` (jabatan), `team_division`, 
 | Method | Endpoint | Fungsi |
 |---|---|---|
 | GET | `/api/health` | Mengecek koneksi MongoDB |
+| POST | `/api/v1/auth/login` | Masuk dengan `email` dan `password`, menerima cookie sesi HttpOnly |
+| GET | `/api/v1/auth/me` | Profil dan masa berlaku sesi |
+| POST | `/api/v1/auth/refresh` | Ganti cookie dan perpanjang sesi aktif |
+| POST | `/api/v1/auth/logout` | Akhiri sesi aktif |
+| PUT | `/api/v1/auth/password` | Ganti kata sandi dengan `password` dan `newPassword` |
 | GET | `/api/v1/employees` | Daftar karyawan |
 | GET | `/api/v1/employees/:id` | Detail karyawan |
 | POST | `/api/v1/employees` | Tambah karyawan |
@@ -125,7 +143,9 @@ Field karyawan: `employee_id`, `nama`, `role_title` (jabatan), `team_division`, 
 
 `:id` adalah MongoDB ObjectId yang dikembalikan sebagai string `id` oleh API. `employee_id` adalah kode karyawan seperti `AAPL-101`. Respons baca/tulis menggunakan `{ "data": ... }`; hapus berhasil menghasilkan HTTP 204. Validasi gagal menghasilkan HTTP 422 dengan `errors` per field. Record tidak ditemukan menghasilkan HTTP 404.
 
-Koleksi Postman untuk tugas ini berada di `postman/Apple-HR-CPMK3.postman_collection.json`. Jalankan request Create terlebih dahulu agar variabel `employeeId` terisi otomatis untuk Read, Update, dan Delete.
+Kirim JSON untuk tindakan akun, termasuk `{}` saat refresh atau logout. Direktori mengembalikan HTTP 401 tanpa sesi sah dan HTTP 403 jika staf mencoba mengubah data. Setelah lima percobaan gagal untuk kombinasi alamat IP dan email yang sama dalam satu menit, API mengembalikan HTTP 429 hingga jeda berakhir.
+
+Impor `postman/Apple-HR-CPMK3.postman_collection.json` dan isi variabel lokal `email` serta `password`. Jalankan **Sign in** dengan cookie jar aktif. Gunakan akun Admin HR untuk **Create employee** agar variabel `employeeId` terisi otomatis untuk Read, Update, dan Delete. Akhiri dengan **Sign out**.
 
 ## Pengujian dan build
 
@@ -134,7 +154,7 @@ npm test
 npm run build
 ```
 
-Tes HTTP menggunakan database MongoDB sementara yang terpisah dari data aplikasi. Cakupan mencakup CRUD tanpa token, validasi, duplikasi, impor, dan penyimpanan setelah MongoDB dimulai ulang.
+Tes HTTP menggunakan database MongoDB sementara yang terpisah dari data aplikasi. Cakupan mencakup autentikasi, pembatasan akses, perubahan kata sandi, CRUD, validasi, duplikasi, impor, dan penyimpanan setelah MongoDB dimulai ulang.
 
 Untuk menjalankan hasil build dengan satu server Express:
 

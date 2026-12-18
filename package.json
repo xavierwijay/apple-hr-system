@@ -12,6 +12,7 @@
         "test": "npm run test --workspace=backend",
         "db": "npm run db --workspace=backend",
         "seed": "npm run seed --workspace=backend",
+        "accounts": "node backend/database/accounts.js",
         "import:employees": "npm run import:employees --workspace=backend"
     }
 }

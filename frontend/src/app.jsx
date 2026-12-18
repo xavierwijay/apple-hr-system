@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const API_BASE = '/api/v1';
 
@@ -16,7 +16,7 @@ async function apiRequest(path, { method = 'GET', body } = {}) {
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
 
     if (!response.ok) {
-        const error = new Error(payload?.message ?? 'Permintaan tidak dapat diproses.');
+        const error = new Error(payload?.message ?? 'Unable to complete the request. Please try again.');
         error.status = response.status;
         error.fields = payload?.errors ?? {};
         throw error;
@@ -31,6 +31,7 @@ function Icon({ name, size = 18 }) {
         plus: <><path d="M12 5v14M5 12h14" /></>,
         edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></>,
         trash: <><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" /></>,
+        logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></>,
         people: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
         location: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
         team: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M8 9h8M8 13h5" /></>,
@@ -61,6 +62,64 @@ function formatSalary(value) {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value));
 }
 
+function LoginScreen({ onLogin, notice }) {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
+    async function handleSubmit(event) {
+        event.preventDefault();
+        setError('');
+        setSubmitting(true);
+
+        try {
+            onLogin(await apiRequest('/auth/login', { method: 'POST', body: { email, password } }));
+        } catch (loginError) {
+            setError(loginError.message);
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    return (
+        <main className="hr-login-page">
+            <div className="hr-login-topline"><span><AppleMark size={22} /> Apple Directory</span><span>PEOPLE & CULTURE</span></div>
+            <section className="hr-login-layout">
+                <div className="hr-login-story">
+                    <div className="hr-eyebrow"><span className="hr-eyebrow-dot" /> HUMAN RESOURCES</div>
+                    <h1>Employee<br /><em>Directory</em></h1>
+                    <p>Find colleagues by name, team, or location across Apple.</p>
+                    <div className="hr-login-footnote">Internal access only</div>
+                </div>
+
+                <form className="hr-login-card" onSubmit={handleSubmit}>
+                    <div className="hr-login-card-heading">
+                        <div className="hr-lock-icon"><span /></div>
+                        <p className="hr-eyebrow">HR DIRECTORY</p>
+                        <h2>Sign in</h2>
+                        <p className="hr-muted">Use the work account provided by HR.</p>
+                    </div>
+                    {notice && !error && <p className="hr-notice" role="status">{notice}</p>}
+                    {error && <div className="hr-alert" role="alert">{error}</div>}
+                    <label className="hr-label" htmlFor="email">Email address</label>
+                    <input className="hr-input" id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+                    <label className="hr-label" htmlFor="password">Password</label>
+                    <div className="hr-password">
+                        <input className="hr-input" id="password" maxLength={128} type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                        <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button>
+                    </div>
+                    <button className="hr-button hr-button-dark hr-login-button" type="submit" disabled={submitting}>
+                        {submitting ? 'Signing in…' : 'Continue'} <Icon name="arrow" size={17} />
+                    </button>
+                </form>
+            </section>
+            <footer className="hr-login-footer"><span>© Apple Directory</span><span>Human Resources</span></footer>
+        </main>
+    );
+}
+
 const emptyEmployee = {
     employee_id: '',
     nama: '',
@@ -70,7 +129,7 @@ const emptyEmployee = {
     salary: '',
 };
 
-function EmployeeDialog({ employee, onClose, onSaved }) {
+function EmployeeDialog({ request, employee, onClose, onSaved }) {
     const [values, setValues] = useState(employee ? { ...employee, salary: String(employee.salary) } : emptyEmployee);
     const [errors, setErrors] = useState({});
     const [submitting, setSubmitting] = useState(false);
@@ -88,7 +147,7 @@ function EmployeeDialog({ employee, onClose, onSaved }) {
 
         try {
             const path = isEditing ? `/employees/${employee.id}` : '/employees';
-            await apiRequest(path, {
+            await request(path, {
                 method: isEditing ? 'PUT' : 'POST',
                 body: { ...values, salary: Number(values.salary) },
             });
@@ -150,7 +209,10 @@ function EmployeeDialog({ employee, onClose, onSaved }) {
     );
 }
 
-function Dashboard({ employees, loading, error, onRefresh }) {
+function Dashboard({ user, request, employees, loading, error, onRefresh, onSignOut }) {
+    const isAdmin = user.role === 'admin';
+    const [showAccount, setShowAccount] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
     const [search, setSearch] = useState('');
     const [dialogEmployee, setDialogEmployee] = useState(undefined);
     const [toast, setToast] = useState('');
@@ -176,11 +238,22 @@ function Dashboard({ employees, loading, error, onRefresh }) {
         return () => window.clearTimeout(timeout);
     }, [toast]);
 
+    async function signOut() {
+        setSigningOut(true);
+        try {
+            await request('/auth/logout', { method: 'POST', body: {} });
+            onSignOut('You have signed out.');
+        } catch {
+            setToast('Unable to sign out. Check your connection and try again.');
+            setSigningOut(false);
+        }
+    }
+
     async function deleteEmployee(employee) {
         if (!window.confirm(`Delete ${employee.nama} from the directory?`)) return;
 
         try {
-            await apiRequest(`/employees/${employee.id}`, { method: 'DELETE' });
+            await request(`/employees/${employee.id}`, { method: 'DELETE' });
             setToast(`${employee.nama} was removed from the directory.`);
             await onRefresh();
         } catch (error) {
@@ -193,7 +266,13 @@ function Dashboard({ employees, loading, error, onRefresh }) {
             <header className="hr-topbar">
                 <div className="hr-topbar-inner">
                     <a className="hr-brand" href="/" aria-label="Apple Directory home"><AppleMark /><span>Apple Directory</span><i>HR</i></a>
-                    <span className="hr-muted">Employee Directory</span>
+                    <div className="hr-topbar-right">
+                        <button className="hr-user-chip" type="button" onClick={() => setShowAccount(true)} aria-label="Account settings" title="Account settings">
+                            <span className="hr-avatar hr-avatar-small">{initials(user.name)}</span>
+                            <div><strong>{user.name}</strong><span>{isAdmin ? 'HR Admin' : 'Staff'}</span></div>
+                        </button>
+                        <button className="hr-icon-button hr-logout" type="button" disabled={signingOut} onClick={signOut} aria-label="Sign out" title="Sign out"><Icon name="logout" /></button>
+                    </div>
                 </div>
             </header>
 
@@ -202,9 +281,9 @@ function Dashboard({ employees, loading, error, onRefresh }) {
                     <div>
                         <p className="hr-eyebrow">PEOPLE & CULTURE <span className="hr-eyebrow-divider">/</span> DIRECTORY</p>
                         <h1>People <span className="hr-title-count">{String(employees.length).padStart(2, '0')}</span></h1>
-                        <p className="hr-muted">The people behind the products, ideas, and experiences.</p>
+                        <p className="hr-muted">{isAdmin ? 'Manage employee profiles and compensation.' : 'Browse employee profiles. Contact HR to request changes.'}</p>
                     </div>
-                    <button className="hr-button hr-button-dark" type="button" disabled={loading || Boolean(error)} onClick={() => setDialogEmployee(null)}><Icon name="plus" size={17} /> Add employee</button>
+                    {isAdmin && <button className="hr-button hr-button-dark" type="button" disabled={loading || Boolean(error)} onClick={() => setDialogEmployee(null)}><Icon name="plus" size={17} /> Add employee</button>}
                 </div>
 
                 <section className="hr-metrics" aria-label="Directory summary">
@@ -221,16 +300,18 @@ function Dashboard({ employees, loading, error, onRefresh }) {
                     {error && <div className="hr-directory-error" role="alert"><p>{error}</p><button className="hr-button hr-button-light" type="button" disabled={loading} onClick={() => onRefresh().catch(() => {})}>Try again</button></div>}
                     <div className="hr-table-wrap">
                         <table className="hr-table">
-                            <thead><tr><th>NAME</th><th>ROLE</th><th>TEAM</th><th>LOCATION</th><th>ANNUAL SALARY</th><th aria-label="Actions" /></tr></thead>
+                            <thead><tr><th>NAME</th><th>ROLE</th><th>TEAM</th><th>LOCATION</th>{isAdmin && <><th>ANNUAL SALARY</th><th aria-label="Actions" /></>}</tr></thead>
                             <tbody>
-                                {loading ? <tr><td className="hr-table-state" colSpan={6}>Loading your directory…</td></tr> : visibleEmployees.length === 0 ? <tr><td className="hr-table-state" colSpan={6}>{error ? 'Unable to load employee records.' : search ? 'No employees match your search.' : 'No employee records yet.'}</td></tr> : visibleEmployees.map((employee, index) => (
+                                {loading ? <tr><td className="hr-table-state" colSpan={isAdmin ? 6 : 4}>Loading your directory…</td></tr> : visibleEmployees.length === 0 ? <tr><td className="hr-table-state" colSpan={isAdmin ? 6 : 4}>{error ? 'Unable to load employee records.' : search ? 'No employees match your search.' : 'No employee records yet.'}</td></tr> : visibleEmployees.map((employee, index) => (
                                     <tr key={employee.id}>
                                         <td><div className="hr-person"><div className={`hr-avatar hr-avatar-tone-${index % 4}`}>{initials(employee.nama)}</div><div><strong>{employee.nama}</strong><span>{employee.employee_id}</span></div></div></td>
                                         <td><span className="hr-role-title">{employee.role_title}</span></td>
                                         <td><span className="hr-team-label">{employee.team_division}</span></td>
                                         <td><span className="hr-location"><Icon name="location" size={14} />{employee.location}</span></td>
-                                        <td><span className="hr-salary">{formatSalary(employee.salary)}</span></td>
-                                        <td><div className="hr-row-actions"><button type="button" className="hr-icon-button" aria-label={`Edit ${employee.nama}`} title="Edit employee" disabled={loading || Boolean(error)} onClick={() => setDialogEmployee(employee)}><Icon name="edit" size={16} /></button><button type="button" className="hr-icon-button hr-delete-button" aria-label={`Delete ${employee.nama}`} title="Delete employee" disabled={loading || Boolean(error)} onClick={() => deleteEmployee(employee)}><Icon name="trash" size={16} /></button></div></td>
+                                        {isAdmin && <>
+                                            <td><span className="hr-salary">{formatSalary(employee.salary)}</span></td>
+                                            <td><div className="hr-row-actions"><button type="button" className="hr-icon-button" aria-label={`Edit ${employee.nama}`} title="Edit employee" disabled={loading || Boolean(error)} onClick={() => setDialogEmployee(employee)}><Icon name="edit" size={16} /></button><button type="button" className="hr-icon-button hr-delete-button" aria-label={`Delete ${employee.nama}`} title="Delete employee" disabled={loading || Boolean(error)} onClick={() => deleteEmployee(employee)}><Icon name="trash" size={16} /></button></div></td>
+                                        </>}
                                     </tr>
                                 ))}
                             </tbody>
@@ -240,36 +321,177 @@ function Dashboard({ employees, loading, error, onRefresh }) {
                 </section>
                 <footer className="hr-app-footer"><span>Apple Directory · Human Resources</span><span>People & Culture</span></footer>
             </main>
-            {dialogEmployee !== undefined && <EmployeeDialog employee={dialogEmployee} onClose={() => setDialogEmployee(undefined)} onSaved={async (message) => { setToast(message); await onRefresh().catch(() => {}); }} />}
+            {showAccount && <AccountDialog user={user} request={request} onClose={() => setShowAccount(false)} onSignOut={onSignOut} />}
+            {isAdmin && dialogEmployee !== undefined && <EmployeeDialog request={request} employee={dialogEmployee} onClose={() => setDialogEmployee(undefined)} onSaved={async (message) => { setToast(message); await onRefresh().catch(() => {}); }} />}
             {toast && <div className="hr-toast" role="status">{toast}</div>}
         </div>
     );
 }
 
-function App() {
+function AccountDialog({ user, request, onClose, onSignOut }) {
+    const dialog = useRef(null);
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        dialog.current.showModal();
+    }, []);
+
+    async function changePassword(event) {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const newPassword = fields.get('newPassword');
+        if (newPassword !== fields.get('confirmation')) {
+            setError('The new passwords do not match.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            await request('/auth/password', {
+                method: 'PUT',
+                body: { password: fields.get('password'), newPassword },
+            });
+            onSignOut('Password updated. Sign in again on each device.');
+        } catch (error) {
+            setError(error.message);
+            setSaving(false);
+        }
+    }
+
+    return (
+        <dialog className="hr-dialog hr-account" ref={dialog} aria-labelledby="account-title" onCancel={(event) => saving ? event.preventDefault() : onClose()}>
+            <header className="hr-dialog-header">
+                <div>
+                    <p className="hr-eyebrow">{user.role === 'admin' ? 'HR ADMIN' : 'STAFF · READ ONLY'}</p>
+                    <h2 id="account-title">{user.name}</h2>
+                    <p className="hr-muted">{user.email}</p>
+                </div>
+                <button type="button" className="hr-icon-button" disabled={saving} aria-label="Close account settings" onClick={onClose}><Icon name="close" /></button>
+            </header>
+            <form onSubmit={changePassword}>
+                <h3 className="text-sm font-semibold">Change password</h3>
+                <p className="hr-muted">Use 12–128 characters. This signs you out on all devices.</p>
+                <label className="hr-label">Current password<input className="hr-input" name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
+                <label className="hr-label">New password<input className="hr-input" name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+                <label className="hr-label">Confirm new password<input className="hr-input" name="confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+                {error && <p className="hr-field-error" role="alert">{error}</p>}
+                <div className="hr-dialog-actions">
+                    <button type="button" className="hr-button hr-button-light" disabled={saving} onClick={onClose}>Cancel</button>
+                    <button className="hr-button hr-button-dark" disabled={saving}>{saving ? 'Updating…' : 'Update password'}</button>
+                </div>
+            </form>
+        </dialog>
+    );
+}
+
+function Directory({ user, onSignOut, onSessionChange }) {
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+
+    const request = useCallback(async (path, options) => {
+        try {
+            return await apiRequest(path, options);
+        } catch (error) {
+            if (error.status === 401 || error.status === 403) {
+                onSessionChange();
+            }
+            throw error;
+        }
+    }, [onSessionChange]);
 
     const refreshEmployees = useCallback(async () => {
         setLoading(true);
         setError('');
         try {
-            const result = await apiRequest('/employees');
-            setEmployees(result.data ?? []);
+            const result = await request('/employees');
+            setEmployees(result.data);
         } catch (loadError) {
             setError(loadError.message || 'Unable to connect to the server. Please try again.');
             throw loadError;
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [request]);
 
     useEffect(() => {
         refreshEmployees().catch(() => {});
     }, [refreshEmployees]);
 
-    return <Dashboard employees={employees} loading={loading} error={error} onRefresh={refreshEmployees} />;
+    return <Dashboard user={user} request={request} employees={employees} loading={loading} error={error} onRefresh={refreshEmployees} onSignOut={onSignOut} />;
+}
+
+function App() {
+    const [session, setSession] = useState(undefined);
+    const [notice, setNotice] = useState('');
+    const [connectionError, setConnectionError] = useState(false);
+    const channel = useRef(null);
+    const revision = useRef(0);
+
+    const checkSession = useCallback(async () => {
+        const current = ++revision.current;
+        setConnectionError(false);
+        try {
+            const profile = await apiRequest('/auth/me');
+            if (current === revision.current) {
+                setNotice('');
+                setSession(profile);
+            }
+        } catch (error) {
+            if (current !== revision.current) return;
+            if (error.status === 401) {
+                setSession(null);
+            } else {
+                setSession(undefined);
+                setConnectionError(true);
+            }
+        }
+    }, []);
+
+    useEffect(() => {
+        checkSession();
+        const changes = 'BroadcastChannel' in window ? new BroadcastChannel('hr-session') : null;
+        channel.current = changes;
+        if (changes) {
+            changes.onmessage = checkSession;
+        }
+        window.addEventListener('focus', checkSession);
+        return () => {
+            changes?.close();
+            window.removeEventListener('focus', checkSession);
+        };
+    }, [checkSession]);
+
+    useEffect(() => {
+        if (!session) return;
+        const timeout = window.setTimeout(() => {
+            revision.current++;
+            setNotice('Your session has expired. Sign in again.');
+            setSession(null);
+        }, Date.parse(session.expiresAt) - Date.now());
+        return () => window.clearTimeout(timeout);
+    }, [session]);
+
+    function changeSession(profile, message = '') {
+        revision.current++;
+        setNotice(message);
+        setSession(profile);
+        channel.current?.postMessage('changed');
+    }
+
+    if (connectionError) {
+        return <main className="hr-loading-screen" role="alert"><AppleMark size={40} />Unable to verify your session.<button type="button" className="hr-button hr-button-dark" onClick={checkSession}>Try again</button></main>;
+    }
+    if (session === undefined) {
+        return <main className="hr-loading-screen" role="status"><AppleMark size={40} />Checking your session…</main>;
+    }
+    if (!session) {
+        return <LoginScreen notice={notice} onLogin={changeSession} />;
+    }
+
+    const user = session.data;
+    return <Directory key={`${user.id}:${user.role}`} user={user} onSessionChange={checkSession} onSignOut={(message) => changeSession(null, message)} />;
 }
 
 createRoot(document.getElementById('app')).render(<App />);

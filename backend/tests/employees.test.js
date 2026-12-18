@@ -3,6 +3,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { once } from 'node:events';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { ObjectId } from 'mongodb';
+import { createAccount } from '../app/accounts.js';
 import { createApp } from '../app/app.js';
 import { connectDatabase } from '../app/database.js';
 import { mongoBinaryOptions } from '../database/local-mongo.js';
@@ -24,10 +25,28 @@ const employee = (overrides = {}) => ({
     ...overrides,
 });
 
-async function request(path = '', { method = 'GET', body } = {}) {
+const admin = { name: 'HR Admin', email: 'admin@example.test', password: 'Admin test password', role: 'admin' };
+const staff = { name: 'Staff Member', email: 'staff@example.test', password: 'Staff test password', role: 'user' };
+let adminCookie;
+
+async function auth(path, { method = 'POST', cookie, body = {}, headers } = {}) {
+    return fetch(`${baseUrl}/api/v1/auth/${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }), ...headers },
+        ...(method !== 'GET' && { body: JSON.stringify(body) }),
+    });
+}
+
+async function login(account) {
+    const response = await auth('login', { body: { email: account.email, password: account.password } });
+    assert.equal(response.status, 200);
+    return response.headers.get('set-cookie').split(';')[0];
+}
+
+async function request(path = '', { method = 'GET', body, cookie = adminCookie } = {}) {
     const response = await fetch(`${baseUrl}/api/v1/employees${path}`, {
         method,
-        headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+        headers: { ...(cookie && { Cookie: cookie }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const payload = response.status === 204 ? null : await response.json();
@@ -43,7 +62,9 @@ before(async () => {
 });
 
 beforeEach(async () => {
-    await database.collection('employees').deleteMany({});
+    await Promise.all(['users', 'sessions', 'employees', 'loginAttempts'].map((name) => database.collection(name).deleteMany({})));
+    await createAccount(database, admin);
+    adminCookie = await login(admin);
 });
 
 after(async () => {
@@ -54,7 +75,7 @@ after(async () => {
     await mongo?.stop();
 });
 
-test('visitors can create, list, read, update and delete employees without authentication', async () => {
+test('HR administrators can create, list, read, update and delete employees', async () => {
     const created = await request('', { method: 'POST', body: employee() });
     assert.equal(created.status, 201);
     const id = created.payload.data.id;
@@ -169,8 +190,7 @@ test('malformed JSON gets a readable error and the server remains usable', async
     assert.equal((await request()).status, 200);
 });
 
-test('login endpoints are absent and MongoDB health can be checked', async () => {
-    assert.equal((await fetch(`${baseUrl}/api/v1/auth/login`, { method: 'POST' })).status, 404);
+test('visitors can check MongoDB health', async () => {
     const response = await fetch(`${baseUrl}/api/health`);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { status: 'ok', database: 'mongodb' });
@@ -187,4 +207,109 @@ test('imports can be rerun without overwriting edits or duplicating employees', 
 test('invalid import data is rejected before writing any records', async () => {
     await assert.rejects(importEmployees(database, [employee(), employee({ employee_id: 'AAPL-104', salary: -1 })]), /Invalid employee at row 2/);
     assert.equal(await database.collection('employees').countDocuments(), 0);
+});
+
+test('guests receive 401 for every employee route and protected account action', async () => {
+    const id = new ObjectId().toHexString();
+    for (const [method, path] of [['GET', ''], ['POST', ''], ['GET', `/${id}`], ['PUT', `/${id}`], ['DELETE', `/${id}`]]) {
+        assert.equal((await request(path, { method, cookie: null })).status, 401);
+    }
+    for (const [method, path] of [['GET', 'me'], ['POST', 'logout'], ['POST', 'refresh'], ['PUT', 'password']]) {
+        assert.equal((await auth(path, { method })).status, 401);
+    }
+    assert.equal(await database.collection('employees').countDocuments(), 0);
+});
+
+test('staff see no salary and cannot create, edit or delete employees even with a forged role', async () => {
+    await createAccount(database, staff);
+    const created = await request('', { method: 'POST', body: employee() });
+    const path = `/${created.payload.data.id}`;
+    const signedIn = await auth('login', { body: { ...staff, role: 'admin' } });
+    const cookie = signedIn.headers.get('set-cookie').split(';')[0];
+
+    assert.equal((await signedIn.json()).data.role, 'user');
+    const listed = await request('', { cookie });
+    const detail = await request(path, { cookie });
+    assert.equal(listed.payload.data[0].nama, 'Test Employee');
+    assert.deepEqual(listed.payload.data[0], detail.payload.data);
+    assert.ok(!('salary' in detail.payload.data));
+    for (const [method, target] of [['POST', ''], ['PUT', path], ['DELETE', path]]) {
+        const result = await request(target, { method, cookie, body: employee({ employee_id: 'NEW', role: 'admin' }) });
+        assert.equal(result.status, 403);
+    }
+    assert.deepEqual((await request()).payload.data, [created.payload.data]);
+});
+
+test('login normalizes email, returns a safe profile and sets an HttpOnly session', async () => {
+    const response = await auth('login', { body: { email: ' ADMIN@Example.Test ', password: admin.password } });
+    const cookie = response.headers.get('set-cookie');
+    assert.match(cookie, /HttpOnly/i);
+    assert.match(cookie, /SameSite=Strict/i);
+    const profile = await response.json();
+    assert.deepEqual(profile.data, { id: profile.data.id, name: admin.name, email: admin.email, role: 'admin' });
+    assert.ok(Date.parse(profile.expiresAt) > Date.now());
+    const me = await auth('me', { method: 'GET', cookie: cookie.split(';')[0] });
+    assert.equal(me.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await me.json(), profile);
+});
+
+test('bad login input returns 422, wrong credentials return 401 and repeated attempts return 429', async () => {
+    const invalid = await auth('login', { body: { email: { $ne: null }, password: 'test' } });
+    assert.equal(invalid.status, 422);
+    const unknown = await auth('login', { body: staff });
+    assert.equal(unknown.status, 401);
+    const message = await unknown.json();
+    for (let index = 0; index < 5; index++) {
+        const response = await auth('login', { body: { email: admin.email, password: 'incorrect' } });
+        assert.equal(response.status, 401);
+        assert.deepEqual(await response.json(), message);
+    }
+    const limited = await auth('login', { body: admin });
+    assert.equal(limited.status, 429);
+    assert.equal(await database.collection('sessions').countDocuments(), 1);
+    await database.collection('loginAttempts').updateMany({}, { $set: { expiresAt: new Date(0) } });
+    assert.equal((await auth('login', { body: admin })).status, 200);
+});
+
+test('a cross-site request gets 403 and a form submission gets 415 without ending the session', async () => {
+    const crossSite = await auth('logout', { cookie: adminCookie, headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    assert.equal(crossSite.status, 403);
+    const form = await auth('logout', { cookie: adminCookie, headers: { 'Content-Type': 'text/plain' } });
+    assert.equal(form.status, 415);
+    assert.equal((await request()).status, 200);
+});
+
+test('refresh rotates the session and logout invalidates the new cookie', async () => {
+    const refreshed = await auth('refresh', { cookie: adminCookie });
+    assert.equal(refreshed.status, 200);
+    const cookie = refreshed.headers.get('set-cookie').split(';')[0];
+    assert.equal((await request()).status, 401);
+    assert.equal((await request('', { cookie })).status, 200);
+    assert.equal((await auth('logout', { cookie })).status, 204);
+    assert.equal((await request('', { cookie })).status, 401);
+});
+
+test('role changes take effect on the next request and expired sessions return 401 before TTL cleanup', async () => {
+    await database.collection('users').updateOne({ email: admin.email }, { $set: { role: 'user' } });
+    assert.equal((await request('', { method: 'POST', body: employee() })).status, 403);
+    await database.collection('sessions').updateMany({}, { $set: { expiresAt: new Date(0) } });
+    assert.equal((await request()).status, 401);
+});
+
+test('changing a password requires the current password and revokes all sessions', async () => {
+    const otherCookie = await login(admin);
+    const newPassword = 'Changed test password';
+    const change = (password, replacement) => auth('password', {
+        method: 'PUT', cookie: adminCookie, body: { password, newPassword: replacement },
+    });
+
+    assert.equal((await change('wrong', newPassword)).status, 422);
+    assert.equal((await change(admin.password, 'short')).status, 422);
+    assert.equal((await change(admin.password, newPassword)).status, 204);
+    assert.equal((await request()).status, 401);
+    assert.equal((await request('', { cookie: otherCookie })).status, 401);
+    assert.equal(await createAccount(database, { ...admin, role: 'user' }), false);
+    assert.equal((await auth('login', { body: admin })).status, 401);
+    const signedIn = await auth('login', { body: { email: admin.email, password: newPassword } });
+    assert.equal((await signedIn.json()).data.role, 'admin');
 });

@@ -24,7 +24,14 @@ export function validateEmployee(body) {
     return { data, errors };
 }
 
-export function serializeEmployee(employee) {
+export function canAccessEmployees(role, method) {
+    if (method === 'GET' || method === 'HEAD') {
+        return role === 'user' || role === 'admin';
+    }
+    return role === 'admin' && ['POST', 'PUT', 'DELETE'].includes(method);
+}
+
+export function serializeEmployee(employee, role) {
     return {
         id: employee._id.toHexString(),
         employee_id: employee.employee_id,
@@ -32,7 +39,7 @@ export function serializeEmployee(employee) {
         role_title: employee.role_title,
         team_division: employee.team_division,
         location: employee.location,
-        salary: employee.salary,
+        ...(role === 'admin' ? { salary: employee.salary } : {}),
         created_at: employee.created_at,
         updated_at: employee.updated_at,
     };
