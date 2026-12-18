@@ -1,3 +1,4 @@
+import { audit } from '../app/reporting.js';
 import { randomBytes } from 'node:crypto';
 import { config } from '../app/config.js';
 import { connectDatabase } from '../app/database.js';
@@ -6,8 +7,8 @@ import { createAccount, normalizeEmail, replacePassword } from '../app/accounts.
 const [action, address, ...name] = process.argv.slice(2);
 const email = normalizeEmail(address);
 const accounts = action ? [{ role: action, email, name: name.join(' ') }] : [
-    { role: 'admin', email: 'admin@apple.com', name: 'Tim Cook' },
-    { role: 'user', email: 'user@apple.com', name: 'Craig Federighi' },
+    { role: 'admin', email: 'admin@peopleflow.example', name: 'Amara Lin' },
+    { role: 'user', email: 'user@peopleflow.example', name: 'Luca Hart' },
 ];
 
 if (action && !(email && (action === 'reset' || (['admin', 'user'].includes(action) && name.length)))) {
@@ -28,6 +29,7 @@ try {
                 process.exitCode = 1;
                 break;
             }
+            await audit(database, 'auth.reset', null, user._id);
         } else if (!await createAccount(database, { ...account, password })) {
             console.log(`${account.email} already exists. Left unchanged.`);
             continue;

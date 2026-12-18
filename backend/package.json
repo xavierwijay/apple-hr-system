@@ -1,5 +1,5 @@
 {
-    "name": "@apple-hr/backend",
+    "name": "@peopleflow/backend",
     "version": "3.0.0",
     "private": true,
     "type": "module",

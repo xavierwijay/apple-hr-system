@@ -1,11 +1,12 @@
 {
-    "name": "apple-hr-system",
+    "name": "peopleflow",
     "version": "3.0.0",
     "private": true,
     "type": "module",
     "engines": { "node": ">=22.13.0" },
     "workspaces": ["backend", "frontend"],
     "scripts": {
+        "setup": "npm ci && npm install --no-save recharts@3.5.0 react-is@19.3.1",
         "dev": "node backend/dev.js",
         "build": "npm run build --workspace=frontend",
         "start": "npm run start --workspace=backend",

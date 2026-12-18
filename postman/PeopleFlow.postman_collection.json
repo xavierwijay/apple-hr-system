@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Apple HR \u2014 Employee Directory",
+    "name": "PeopleFlow API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -17,7 +17,7 @@
     },
     {
       "key": "email",
-      "value": "admin@apple.com"
+      "value": "admin@peopleflow.example"
     },
     {
       "key": "password",
@@ -106,7 +106,7 @@
         "url": "{{baseUrl}}/api/v1/employees",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"employee_id\": \"AAPL-CPMK3\",\n  \"nama\": \"Demo Employee\",\n  \"role_title\": \"Product Designer\",\n  \"team_division\": \"Design\",\n  \"location\": \"Cupertino\",\n  \"salary\": 120000\n}",
+          "raw": "{\n  \"employee_id\": \"PF-DEMO\",\n  \"nama\": \"Demo Employee\",\n  \"role_title\": \"Product Designer\",\n  \"team_division\": \"Design\",\n  \"location\": \"Cupertino\",\n  \"salary\": 120000\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -148,7 +148,7 @@
         "url": "{{baseUrl}}/api/v1/employees/{{employeeId}}",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"employee_id\": \"AAPL-CPMK3\",\n  \"nama\": \"Updated Demo Employee\",\n  \"role_title\": \"Product Designer\",\n  \"team_division\": \"Design\",\n  \"location\": \"Cupertino\",\n  \"salary\": 120000\n}",
+          "raw": "{\n  \"employee_id\": \"PF-DEMO\",\n  \"nama\": \"Updated Demo Employee\",\n  \"role_title\": \"Product Designer\",\n  \"team_division\": \"Design\",\n  \"location\": \"Cupertino\",\n  \"salary\": 120000\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -163,6 +163,47 @@
         "method": "DELETE",
         "header": [],
         "url": "{{baseUrl}}/api/v1/employees/{{employeeId}}"
+      }
+    },
+    {
+      "name": "Workforce summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/analytics"
+      }
+    },
+    {
+      "name": "Audit history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/audit"
+      }
+    },
+    {
+      "name": "Export employees",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/employees/export"
+      }
+    },
+    {
+      "name": "Preview import",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/employees/import",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"csv\": \"employee_id,nama,role_title,team_division,location,salary,status,joining_date\\nPF-9001,Robin Lee,Analyst,Finance,Remote,85000,Active,2025-03-12\",\n  \"confirm\": false\n}"
+        }
       }
     },
     {

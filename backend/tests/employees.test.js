@@ -62,7 +62,7 @@ before(async () => {
 });
 
 beforeEach(async () => {
-    await Promise.all(['users', 'sessions', 'employees', 'loginAttempts'].map((name) => database.collection(name).deleteMany({})));
+    await Promise.all(['users', 'sessions', 'employees', 'loginAttempts', 'auditLogs'].map((name) => database.collection(name).deleteMany({})));
     await createAccount(database, admin);
     adminCookie = await login(admin);
 });
@@ -103,7 +103,7 @@ test('HR administrators can create, list, read, update and delete employees', as
 });
 
 test('empty directory returns an empty data array', async () => {
-    assert.deepEqual(await request(), { status: 200, payload: { data: [] } });
+    assert.deepEqual(await request(), { status: 200, payload: { data: [], page: 1, limit: 10, total: 0 } });
 });
 
 test('missing fields return field errors and do not create a document', async () => {
@@ -312,4 +312,66 @@ test('changing a password requires the current password and revokes all sessions
     assert.equal((await auth('login', { body: admin })).status, 401);
     const signedIn = await auth('login', { body: { email: admin.email, password: newPassword } });
     assert.equal((await signedIn.json()).data.role, 'admin');
+});
+
+async function report(path, cookie) {
+    return fetch(`${baseUrl}/api/v1/${path}`, { headers: cookie ? { cookie } : {} });
+}
+
+test('pagination, search and filters retain matching total and stable ordering', async () => {
+    await importEmployees(database, [employee({ nama: 'Beta' }), employee({ employee_id: 'PF-2', nama: 'Alpha' }), employee({ employee_id: 'PF-3', team_division: 'Sales' })]);
+    const result = await request('?search=design&department=Design&status=Active&limit=1&page=2&sort=nama&order=asc');
+    assert.equal(result.payload.total, 2);
+    assert.deepEqual(result.payload.data.map(record => record.nama), ['Beta']);
+    assert.equal(result.payload.data[0].joining_date, null);
+    assert.equal(result.payload.data[0].status, 'Active');
+    assert.equal((await request('?limit=101')).status, 400);
+});
+
+test('analytics omit payroll for staff and do not infer missing joining dates', async () => {
+    await createAccount(database, staff);
+    const cookie = await login(staff);
+    await importEmployees(database, [employee({ joining_date: '2025-03-18' }), employee({ employee_id: 'PF-2' })]);
+    const { data } = await (await report('analytics', adminCookie)).json();
+    assert.equal(data.monthlyPayroll, 20000);
+    assert.deepEqual(data.hires, [{ _id: '2025-03', count: 1 }]);
+    assert.deepEqual(data.departments, [{ _id: 'Design', count: 2 }]);
+    assert.deepEqual(data.locations, [{ _id: 'Cupertino', count: 2 }]);
+    const summary = await (await report('analytics', cookie)).json();
+    assert.equal(summary.data.total, 2);
+    assert.ok(!('monthlyPayroll' in summary.data));
+    assert.equal((await report('analytics')).status, 401);
+    assert.equal((await report('audit', cookie)).status, 403);
+    assert.equal((await report('employees/export', cookie)).status, 403);
+    assert.equal((await request('/import', { method: 'POST', body: {}, cookie })).status, 403);
+    assert.equal((await request('?sort=salary', { cookie })).status, 400);
+});
+
+test('CSV preview writes nothing, confirm revalidates IDs and export includes new records', async () => {
+    const csv = 'employee_id,nama,role_title,team_division,location,salary\nPF-1,Alex,Designer,Design,Remote,90000';
+    const upload = confirm => request('/import', { method: 'POST', body: { csv, confirm } });
+    const preview = await upload(false);
+    assert.deepEqual(preview.payload.data[0].issues, []);
+    assert.equal(await database.collection('employees').countDocuments(), 0);
+    assert.equal((await upload(true)).status, 201);
+    assert.equal((await upload(true)).status, 422);
+    assert.equal(await database.collection('employees').countDocuments(), 1);
+    assert.match(await (await report('employees/export', adminCookie)).text(), /"PF-1","Alex"/);
+});
+
+test('audit history records account and employee actions without request contents', async () => {
+    const created = await request('', { method: 'POST', body: employee() });
+    const path = '/' + created.payload.data.id;
+    await request(path);
+    await request(path, { method: 'PUT', body: employee() });
+    await request(path, { method: 'DELETE' });
+    const { data } = await (await report('audit', adminCookie)).json();
+    assert.deepEqual(data.map(entry => entry.action), ['employee.delete', 'employee.update', 'employee.read', 'employee.create', 'auth.login']);
+    for (const entry of data) assert.deepEqual(Object.keys(entry).sort(), ['_id', 'action', 'actorId', 'occurredAt', 'targetId']);
+    const stored = await database.collection('auditLogs').find().toArray();
+    for (const entry of stored) {
+        assert.deepEqual(Object.keys(entry).sort(), ['_id', 'action', 'actorId', 'occurredAt', 'targetId']);
+        assert.ok(entry.actorId instanceof ObjectId);
+        assert.ok(entry.targetId === null || entry.targetId instanceof ObjectId);
+    }
 });

@@ -62,8 +62,8 @@ try {
     await checkPort(config.port);
     await checkPort(frontendPort);
     if (config.managedMongo) {
-        const expectedUri = `mongodb://127.0.0.1:${config.mongoPort}/apple_hr_system`;
-        if (config.mongoUri !== expectedUri) {
+        const prefix = `mongodb://127.0.0.1:${config.mongoPort}/`;
+        if (![prefix + 'apple_hr_system', prefix + 'peopleflow'].includes(config.mongoUri)) {
             throw new Error('For an external MongoDB URI, set LOCAL_MONGODB=false in backend/.env.');
         }
         await checkPort(config.mongoPort);

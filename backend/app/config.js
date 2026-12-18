@@ -10,7 +10,7 @@ if (existsSync(environmentFile)) {
 }
 
 export const config = {
-    mongoUri: process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27018/apple_hr_system',
+    mongoUri: process.env.MONGODB_URI ?? `mongodb://127.0.0.1:${process.env.MONGODB_PORT ?? 27018}/apple_hr_system`,
     mongoPort: Number(process.env.MONGODB_PORT ?? 27018),
     managedMongo: process.env.LOCAL_MONGODB !== 'false',
     port: Number(process.env.PORT ?? 5000),

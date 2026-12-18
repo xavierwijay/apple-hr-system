@@ -1,3 +1,4 @@
+import { audit } from './reporting.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { canAccessEmployees } from './employees.js';
 import { matchesPassword, normalizeEmail, replacePassword, validPassword } from './accounts.js';
@@ -69,11 +70,13 @@ export function registerAuth(app, database) {
         );
         if (attempt.count > 5) {
             response.set('Retry-After', String(Math.max(1, Math.ceil((attempt.expiresAt - Date.now()) / 1000))));
+            await audit(database, 'auth.limited', null);
             return response.status(429).json({ message: 'Too many attempts. Try again in a minute.' });
         }
 
         const user = request.user ?? await users.findOne({ email });
         if (!await matchesPassword(user, password) || !['admin', 'user'].includes(user.role)) {
+            await audit(database, 'auth.failed', request.user);
             return response.status(request.user ? 422 : 401).json({ message: 'Incorrect email or password.' });
         }
         await attempts.deleteOne({ _id: key });
@@ -93,6 +96,7 @@ export function registerAuth(app, database) {
         }
         const user = request.user;
         await sessions.insertOne({ _id: digest(token), userId: user._id, credentialVersion: user.salt, expiresAt });
+        await audit(database, request.session ? 'auth.refresh' : 'auth.login', user);
         response.cookie(cookieName, token, { ...cookieOptions(request), expires: expiresAt });
         response.json(profile(user, expiresAt));
     }
@@ -116,6 +120,7 @@ export function registerAuth(app, database) {
     app.post('/api/v1/auth/refresh', authenticate, requireJson, issueSession);
     app.post('/api/v1/auth/logout', authenticate, requireJson, async (request, response) => {
         await sessions.deleteOne({ _id: request.session._id });
+        await audit(database, 'auth.logout', request.user);
         response.clearCookie(cookieName, cookieOptions(request)).status(204).end();
     });
     app.put('/api/v1/auth/password', authenticate, requireJson, checkPassword, async (request, response) => {
@@ -126,6 +131,7 @@ export function registerAuth(app, database) {
         if (!await replacePassword(database, request.user, newPassword)) {
             return response.status(401).json({ message: 'Your account has changed. Sign in again.' });
         }
+        await audit(database, 'auth.password', request.user);
         response.clearCookie(cookieName, cookieOptions(request)).status(204).end();
     });
 
@@ -135,4 +141,11 @@ export function registerAuth(app, database) {
         }
         response.status(403).json({ message: 'Only HR administrators can change employee records.' });
     });
+
+    function adminOnly(request, response, next) {
+        if (request.user.role === 'admin') return next();
+        response.status(403).json({ message: 'Administrator access required.' });
+    }
+
+    return { authenticate, adminOnly };
 }

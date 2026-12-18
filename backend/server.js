@@ -8,7 +8,7 @@ try {
     connection = await connectDatabase(config.mongoUri);
     const server = createApp(connection.database).listen(config.port, config.host);
     await once(server, 'listening');
-    console.log(`Apple HR API: http://${config.host}:${config.port}`);
+    console.log(`PeopleFlow API: http://${config.host}:${config.port}`);
 
     let stopping = false;
     async function shutdown() {

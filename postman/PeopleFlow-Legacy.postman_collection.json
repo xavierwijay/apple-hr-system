@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "672024216-apple-hr-cpmk2",
-    "name": "Apple HR API - CPMK 2",
-    "description": "Panduan endpoint Apple Directory. Ikuti folder 1 sampai 6 berurutan untuk demo utama. JWT bearer disimpan otomatis dalam collection variable token.",
+    "_postman_id": "672024216-peopleflow-legacy",
+    "name": "PeopleFlow - Archived JWT API",
+    "description": "Panduan endpoint PeopleFlow. Ikuti folder 1 sampai 6 berurutan untuk demo utama. JWT bearer disimpan otomatis dalam collection variable token.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -71,7 +71,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@apple.com\",\n  \"password\": \"password123\"\n}",
+              "raw": "{\n  \"email\": \"admin@peopleflow.example\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -170,7 +170,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee_id\": \"AAPL-POSTMAN-DEMO-01\",\n  \"nama\": \"Demo CPMK Dua\",\n  \"role_title\": \"HR Demo Specialist\",\n  \"team_division\": \"People Operations\",\n  \"location\": \"Apple Park, Cupertino\",\n  \"salary\": 80000\n}",
+              "raw": "{\n  \"employee_id\": \"PF-POSTMAN-DEMO-01\",\n  \"nama\": \"Demo CPMK Dua\",\n  \"role_title\": \"HR Demo Specialist\",\n  \"team_division\": \"People Operations\",\n  \"location\": \"Central Campus, Cupertino\",\n  \"salary\": 80000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -263,7 +263,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee_id\": \"AAPL-POSTMAN-DEMO-01\",\n  \"nama\": \"Demo CPMK Dua Updated\",\n  \"role_title\": \"People Operations Analyst\",\n  \"team_division\": \"People Operations\",\n  \"location\": \"Apple Park, Cupertino\",\n  \"salary\": 85000\n}",
+              "raw": "{\n  \"employee_id\": \"PF-POSTMAN-DEMO-01\",\n  \"nama\": \"Demo CPMK Dua Updated\",\n  \"role_title\": \"People Operations Analyst\",\n  \"team_division\": \"People Operations\",\n  \"location\": \"Central Campus, Cupertino\",\n  \"salary\": 85000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -309,7 +309,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"user@apple.com\",\n  \"password\": \"password123\"\n}",
+              "raw": "{\n  \"email\": \"user@peopleflow.example\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -419,7 +419,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee_id\": \"AAPL-USER-FORBIDDEN-01\",\n  \"nama\": \"Tidak boleh tersimpan\",\n  \"role_title\": \"Staff\",\n  \"team_division\": \"People\",\n  \"location\": \"Cupertino\",\n  \"salary\": 50000\n}",
+              "raw": "{\n  \"employee_id\": \"PF-USER-FORBIDDEN-01\",\n  \"nama\": \"Tidak boleh tersimpan\",\n  \"role_title\": \"Staff\",\n  \"team_division\": \"People\",\n  \"location\": \"Cupertino\",\n  \"salary\": 50000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -477,7 +477,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee_id\": \"AAPL-POSTMAN-DEMO-01\",\n  \"nama\": \"Tidak boleh berubah\",\n  \"role_title\": \"Staff\",\n  \"team_division\": \"People\",\n  \"location\": \"Cupertino\",\n  \"salary\": 1\n}",
+              "raw": "{\n  \"employee_id\": \"PF-POSTMAN-DEMO-01\",\n  \"nama\": \"Tidak boleh berubah\",\n  \"role_title\": \"Staff\",\n  \"team_division\": \"People\",\n  \"location\": \"Cupertino\",\n  \"salary\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -579,7 +579,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@apple.com\",\n  \"password\": \"password123\"\n}",
+              "raw": "{\n  \"email\": \"admin@peopleflow.example\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -721,7 +721,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"user@apple.com\",\n  \"password\": \"salah\"\n}",
+              "raw": "{\n  \"email\": \"user@peopleflow.example\",\n  \"password\": \"salah\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -1,3 +1,5 @@
+import { analytics, audit, directoryQuery } from './reporting.js';
+import { registerCsv } from './csv.js';
 import express from 'express';
 import { ObjectId } from 'mongodb';
 import { existsSync } from 'node:fs';
@@ -9,14 +11,29 @@ export function createApp(database, { serveFrontend = true } = {}) {
     const app = express();
     const employees = database.collection('employees');
     app.disable('x-powered-by');
-    app.use(express.json({ limit: '32kb' }));
+    const parseBody = express.json({ limit: '32kb' });
+    const parseImport = express.json({ limit: '2mb' });
+    app.use((request, response, next) => {
+        const parser = request.path === '/api/v1/employees/import' ? parseImport : parseBody;
+        parser(request, response, next);
+    });
 
     app.get('/api/health', async (request, response) => {
         await database.command({ ping: 1 });
         response.json({ status: 'ok', database: 'mongodb' });
     });
 
-    registerAuth(app, database);
+    const { authenticate, adminOnly } = registerAuth(app, database);
+    registerCsv(app, database, adminOnly);
+    app.get('/api/v1/analytics', authenticate, async (request, response) => {
+        response.json({ data: await analytics(employees, request.user.role === 'admin') });
+    });
+    app.get('/api/v1/audit', authenticate, adminOnly, async (request, response) => {
+        const logs = await database.collection('auditLogs').find({}, {
+            projection: { actorId: 1, action: 1, targetId: 1, occurredAt: 1 },
+        }).sort({ occurredAt: -1, _id: -1 }).limit(100).toArray();
+        response.json({ data: logs });
+    });
 
     app.param('id', (request, response, next, id) => {
         if (!/^[a-f\d]{24}$/i.test(id)) {
@@ -27,8 +44,15 @@ export function createApp(database, { serveFrontend = true } = {}) {
     });
 
     app.get('/api/v1/employees', async (request, response) => {
-        const records = await employees.find().sort({ created_at: -1, _id: -1 }).toArray();
-        response.json({ data: records.map((employee) => serializeEmployee(employee, request.user.role)) });
+        const query = directoryQuery(request.query, request.user.role === 'admin');
+        if (!query) return response.status(400).json({ message: 'Invalid filter, sort or page.' });
+        const { filter, page, limit, sort } = query;
+        const [records, total] = await Promise.all([
+            employees.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).toArray(),
+            employees.countDocuments(filter),
+        ]);
+        await audit(database, 'employee.list', request.user);
+        response.json({ data: records.map(employee => serializeEmployee(employee, request.user.role)), total, page, limit });
     });
 
     app.get('/api/v1/employees/:id', async (request, response) => {
@@ -36,6 +60,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         if (!employee) {
             return response.status(404).json({ message: 'Employee not found.' });
         }
+        await audit(database, 'employee.read', request.user, request.employeeId);
         response.json({ data: serializeEmployee(employee, request.user.role) });
     });
 
@@ -52,6 +77,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         const now = new Date();
         const employee = { ...request.employeeData, created_at: now, updated_at: now };
         const { insertedId } = await employees.insertOne(employee);
+        await audit(database, 'employee.create', request.user, insertedId);
         response.status(201).json({ data: serializeEmployee({ ...employee, _id: insertedId }, request.user.role) });
     });
 
@@ -64,6 +90,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         if (!employee) {
             return response.status(404).json({ message: 'Employee not found.' });
         }
+        await audit(database, 'employee.update', request.user, request.employeeId);
         response.json({ data: serializeEmployee(employee, request.user.role) });
     });
 
@@ -72,6 +99,7 @@ export function createApp(database, { serveFrontend = true } = {}) {
         if (!deletedCount) {
             return response.status(404).json({ message: 'Employee not found.' });
         }
+        await audit(database, 'employee.delete', request.user, request.employeeId);
         response.status(204).end();
     });
 

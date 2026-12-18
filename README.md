@@ -1,179 +1,106 @@
-# Apple HR System
+# PeopleFlow
 
-Direktori karyawan berbasis **React, Express (Node.js), dan MongoDB**. Admin HR dapat mengelola profil dan gaji. Staf hanya dapat membaca dan mencari profil tanpa informasi gaji. API memeriksa hak akses pada setiap permintaan.
+PeopleFlow is a workforce dashboard and searchable directory built with React, Tailwind CSS, Vite, Express and MongoDB. It includes a responsive sidebar, light and dark themes, employee profiles, CSV transfers and a persistent activity history.
 
-## Panduan cepat untuk komputer ini
+## Start locally
 
-Dependensi dan MongoDB lokal sudah disiapkan saat konversi. Untuk menjalankan aplikasi kembali:
+Use Node.js 22.13 or newer and npm. Run these commands from the repository root.
 
-1. Buka Terminal di Ubuntu dengan **Ctrl+Alt+T**.
-2. Masuk ke folder proyek dan jalankan aplikasi:
-
-   ```bash
-   cd /home/xavierwjaya/Documents/PBP_MASYERE/apple-hr-system
-   npm run dev
-   ```
-
-3. Tunggu sampai muncul pesan `Apple HR API` dan alamat `Local` dari Vite. Untuk MongoDB lokal, tunggu juga pesan `MongoDB ready`.
-4. Buka browser, lalu kunjungi **[Apple HR System](http://127.0.0.1:5173)**.
-5. Saat pertama kali menggunakan database ini, buka terminal kedua di folder proyek dan jalankan `npm run accounts`. Masuk dengan email dan kata sandi yang ditampilkan di terminal.
-
-Biarkan terminal tetap terbuka selama memakai aplikasi. Jika aplikasi sudah berjalan, cukup buka alamatnya di browser; jangan menjalankan server kedua.
-
-Untuk menghentikan aplikasi, tekan **Ctrl+C** pada terminal tersebut. Ketika ingin memakainya lagi, ulangi langkah di atas. Tidak perlu menjalankan instalasi, seed, atau impor setiap kali membuka aplikasi.
-
-## Instalasi pertama pada komputer lain
-
-Panduan ini menggunakan terminal Ubuntu/Linux. Siapkan Node.js 22.13+ dan npm; Node.js 24 sudah digunakan untuk menjalankan dan menguji proyek ini. Pastikan tersedia koneksi internet untuk mengunduh paket dan MongoDB pada penggunaan pertama.
-
-Periksa versi yang tersedia:
-
-```bash
-node --version
-npm --version
-```
-
-Salin proyek lengkap, termasuk `package.json`, `package-lock.json`, folder `backend`, dan folder `frontend`. Buka terminal dari folder utama proyek, lalu jalankan:
-
-```bash
-npm ci
+```sh
+npm run setup
+# Only for a new installation without backend/.env
+cp -n backend/.env.example backend/.env
 npm run dev
 ```
 
-File `backend/.env` bersifat opsional untuk konfigurasi lokal bawaan. Jika ingin mengubah konfigurasi, salin `backend/.env.example` menjadi `backend/.env`. Sesuaikan lokasi folder pada perintah `cd` jika proyek berada di lokasi berbeda.
+Setup runs the locked workspace install and adds the optional Recharts 3.5.0 and React Is 19.3.1 peers. Run setup before building to include Recharts. With only the base install (`npm ci`), Vite selects the local SVG and CSS charts. The Lucide icon subset includes its license in frontend/src/icons.js.
 
-Jika server lama masih berjalan, tekan **Ctrl+C** pada terminal server lama dahulu. Buka **[Apple HR System](http://127.0.0.1:5173)**. Satu perintah `npm run dev` menjalankan:
+Open the Local address printed by Vite. Port 5173 proxies API requests to Express on 5000. The managed database downloads MongoDB 8.0.17 on first use and persists data in backend/.mongodb. Stop the development processes with Ctrl+C.
 
-- React/Vite: `127.0.0.1:5173`.
-- Express API: `127.0.0.1:5000`.
-- MongoDB lokal: `127.0.0.1:27018`, database `apple_hr_system`.
+**Upgrading an existing installation** — Keep backend/.env, the database name, and the local data directory unchanged. Existing credentials and records remain usable. The original database name remains the fallback when no URI is supplied. The example configuration selects a separate peopleflow database. No migration or reseed is required. Missing employment status displays as Active and missing joining dates stay unknown.
 
-Pada peluncuran pertama, pengelola MongoDB lokal mengunduh binary MongoDB 8.0.17, sehingga perlu koneksi internet. Binary disimpan di `backend/.mongodb-binaries`. Pengelola menggunakan `mongodb-memory-server-core` untuk menjalankan proses **mongod asli**, dengan mesin WiredTiger dan direktori persisten `backend/.mongodb`. Data tetap tersimpan setelah Ctrl+C atau restart; data tidak otomatis di-reset atau di-seed saat startup.
+In a second terminal, with MongoDB running, use the following commands only in the intended database.
 
-Untuk menghentikan ketiga proses, tekan **Ctrl+C** pada terminal `npm run dev`. Jangan hapus folder `backend/.mongodb` jika ingin mempertahankan data.
-
-## Akun dan hak akses
-
-Saat MongoDB aktif, jalankan `npm run accounts` untuk membuat dua akun contoh di database yang dipilih oleh `backend/.env`. Simpan kata sandi acak yang ditampilkan sekali untuk setiap akun baru. Menjalankan ulang perintah ini tidak mengubah akun lama.
-
-| Akun | Peran | Akses |
-|---|---|---|
-| `admin@apple.com` | Admin HR | Lihat gaji, baca, tambah, ubah, dan hapus data karyawan |
-| `user@apple.com` | Staf | Baca direktori dan cari profil tanpa data gaji |
-
-Untuk membuat akun lain, jalankan `npm run accounts -- user nama@example.com "Nama Lengkap"`. Ganti `user` dengan `admin` untuk membuat akun Admin HR. Jika pemilik akun lupa kata sandi, pengelola server dapat menjalankan `npm run accounts -- reset nama@example.com`.
-
-Klik profil di kanan atas untuk mengganti kata sandi. Perubahan atau reset kata sandi mencabut semua sesi akun tersebut. Klik **Sign out** untuk mengakhiri sesi saat ini. Sesi berlaku delapan jam. Untuk penggunaan publik, gunakan HTTPS dan set `NODE_ENV=production` agar cookie sesi hanya dikirim melalui HTTPS. Gunakan data fiktif untuk demonstrasi portofolio.
-
-## Menggunakan fitur CRUD
-
-| Kegiatan | Langkah |
-|---|---|
-| Melihat data | Buka halaman utama; data karyawan ditampilkan dalam tabel. |
-| Mencari data | Ketik nama, ID karyawan, jabatan, divisi, atau lokasi pada kolom pencarian. |
-| Menambah data | Klik **Add employee**, isi seluruh kolom, lalu klik **Add employee** pada form. |
-| Mengubah data | Klik ikon pensil pada baris karyawan, ubah isinya, lalu klik **Save changes**. |
-| Menghapus data | Klik ikon tempat sampah pada baris karyawan, lalu konfirmasi penghapusan. |
-
-Jika kolom aksi belum terlihat pada layar sempit, geser tabel ke kanan. ID karyawan harus unik, dan gaji tahunan dalam USD harus berupa angka bulat minimal 0.
-
-## Kendala umum
-
-| Pesan atau kondisi | Cara mengatasi |
-|---|---|
-| `npm: command not found` atau `node: command not found` | Pasang Node.js dan npm terlebih dahulu, lalu buka ulang terminal. |
-| `ENOENT` / `package.json` tidak ditemukan | Pastikan terminal berada di folder utama `apple-hr-system`, tempat `package.json` utama berada. |
-| `Port 5173 is already in use` atau port 5000/27018 terpakai | Hentikan server lama melalui terminal yang menjalankannya dengan **Ctrl+C**, lalu coba kembali. Jika aplikasi yang benar sudah berjalan, cukup buka browser. |
-| `Cannot find package` atau `vite: not found` | Hentikan aplikasi, jalankan `npm ci` dari folder utama, kemudian jalankan `npm run dev`. |
-| Unduhan MongoDB gagal saat pertama kali dijalankan | Periksa koneksi internet, lalu ulangi `npm run dev`. |
-| Halaman menampilkan gagal memuat data | Periksa pesan di terminal. Pastikan Express dan MongoDB berjalan, lalu klik **Try again** atau muat ulang halaman. |
-| Daftar karyawan kosong di komputer baru | Tambahkan data lewat form, atau jalankan `npm run seed` dari terminal kedua saat aplikasi aktif. |
-| `This employee ID is already in use.` | Gunakan ID karyawan lain atau edit record yang sudah memiliki ID tersebut. |
-
-Aplikasi dijalankan melalui npm. Tidak diperlukan perintah `php artisan`, Composer, maupun layanan MySQL/MariaDB untuk menjalankan versi ini.
-
-## Data awal dan impor
-
-Saat MongoDB sudah berjalan, buka terminal kedua dari folder proyek:
-
-```bash
+```sh
+npm run accounts
 npm run seed
 ```
 
-Perintah ini menambahkan dua contoh karyawan jika ID-nya belum ada. Data yang sudah diedit tidak ditimpa.
+The first command creates admin@peopleflow.example and user@peopleflow.example if absent. Save the generated passwords privately when displayed. The seed adds 36 fictional employees by unique employee ID and leaves existing records unchanged. Use a separate demo database for a public portfolio.
 
-Data dari versi Laravel pada komputer ini diekspor ke file lokal `backend/database/employees-import.json`. Untuk mengimpornya:
+### Access
 
-```bash
-npm run import:employees
-```
-
-Untuk file JSON lain, gunakan `npm run import:employees --workspace=backend -- /path/absolute/employees.json`. File harus berisi array objek dengan field karyawan di bawah. Impor memakai `employee_id` untuk mencegah duplikasi dan tidak menimpa data yang sudah ada. File ekspor lokal tidak dimasukkan ke Git.
-
-## MongoDB eksternal atau Atlas
-
-Salin `backend/.env.example` menjadi `backend/.env` jika file `.env` belum ada. Untuk MongoDB yang sudah berjalan, isi:
-
-```dotenv
-LOCAL_MONGODB=false
-MONGODB_URI=mongodb://127.0.0.1:27017/apple_hr_system
-PORT=5000
-HOST=127.0.0.1
-```
-
-Gunakan connection string Atlas jika memakai Atlas. `npm run dev` kemudian hanya menjalankan API dan frontend. Konfigurasi koneksi database selalu berada di backend.
-
-## CRUD dan validasi
-
-Field karyawan: `employee_id`, `nama`, `role_title` (jabatan), `team_division`, `location`, dan `salary` (gaji tahunan USD). Semua field wajib; teks maksimal 255 karakter; ID karyawan unik; gaji berupa bilangan bulat non-negatif. `role_title` adalah jabatan karyawan, bukan hak akses aplikasi.
-
-| Method | Endpoint | Fungsi |
+| Action | Staff (user) | HR administrator (admin) |
 |---|---|---|
-| GET | `/api/health` | Mengecek koneksi MongoDB |
-| POST | `/api/v1/auth/login` | Masuk dengan `email` dan `password`, menerima cookie sesi HttpOnly |
-| GET | `/api/v1/auth/me` | Profil dan masa berlaku sesi |
-| POST | `/api/v1/auth/refresh` | Ganti cookie dan perpanjang sesi aktif |
-| POST | `/api/v1/auth/logout` | Akhiri sesi aktif |
-| PUT | `/api/v1/auth/password` | Ganti kata sandi dengan `password` dan `newPassword` |
-| GET | `/api/v1/employees` | Daftar karyawan |
-| GET | `/api/v1/employees/:id` | Detail karyawan |
-| POST | `/api/v1/employees` | Tambah karyawan |
-| PUT | `/api/v1/employees/:id` | Ubah karyawan |
-| DELETE | `/api/v1/employees/:id` | Hapus karyawan |
+| View profiles, hiring trends, department and location counts | Yes | Yes |
+| Change own password, sign out | Yes | Yes |
+| View salaries and monthly payroll | No | Yes |
+| Create, edit or delete employees | No | Yes |
+| Preview, import or export CSV and view audit history | No | Yes |
 
-`:id` adalah MongoDB ObjectId yang dikembalikan sebagai string `id` oleh API. `employee_id` adalah kode karyawan seperti `AAPL-101`. Respons baca/tulis menggunakan `{ "data": ... }`; hapus berhasil menghasilkan HTTP 204. Validasi gagal menghasilkan HTTP 422 dengan `errors` per field. Record tidak ditemukan menghasilkan HTTP 404.
+Provision a specific account or reset a password from a trusted server terminal.
 
-Kirim JSON untuk tindakan akun, termasuk `{}` saat refresh atau logout. Direktori mengembalikan HTTP 401 tanpa sesi sah dan HTTP 403 jika staf mencoba mengubah data. Setelah lima percobaan gagal untuk kombinasi alamat IP dan email yang sama dalam satu menit, API mengembalikan HTTP 429 hingga jeda berakhir.
+```sh
+npm run accounts -- admin manager@example.org "Dana Hart"
+npm run accounts -- user staff@example.org "Robin Lee"
+npm run accounts -- reset staff@example.org
+```
 
-Impor `postman/Apple-HR-CPMK3.postman_collection.json` dan isi variabel lokal `email` serta `password`. Jalankan **Sign in** dengan cookie jar aktif. Gunakan akun Admin HR untuk **Create employee** agar variabel `employeeId` terisi otomatis untuk Read, Update, dan Delete. Akhiri dengan **Sign out**.
+Each session lasts eight hours. Password changes and resets revoke existing sessions. Five failed attempts per email and IP in one minute trigger a temporary HTTP 429. Use account settings to change a password to a different value of 12–128 characters.
 
-## Pengujian dan build
+## API
 
-```bash
+The base path is `/api/v1`. Use same-origin requests and the cookie returned by login. Send JSON for POST and PUT requests. All routes except login and the separate `GET /api/health` require a session. The Postman collection in postman/PeopleFlow.postman_collection.json uses the cookie jar. Keep passwords in local variables.
+
+| Method and path | Contract |
+|---|---|
+| POST /auth/login | Send email and password. Returns data with id, name, email and role, plus expiresAt and an HttpOnly cookie |
+| GET /auth/me | Current account and expiry |
+| POST /auth/refresh | Send {} to rotate an active session |
+| POST /auth/logout | Send {} to end the current session, returns 204 |
+| PUT /auth/password | Send password and newPassword, returns 204 |
+| GET /analytics | Total, departments, locations and hires by YYYY-MM. Admins also receive monthlyPayroll in USD, the sum of annual salaries across all records divided by 12, rounded to cents |
+| GET /employees | Returns data, total, page and limit |
+| GET /employees/:id | Profile by MongoDB ObjectId. Salary is omitted for staff |
+| POST /employees | Admin only. Create a record, returns 201 |
+| PUT /employees/:id | Admin only. Replace required fields and optionally change status and joining date |
+| DELETE /employees/:id | Admin only. Delete a record, returns 204 |
+| POST /employees/import | Admin only. Send csv as a string and confirm as false for a preview. Resubmit the same csv with confirm true to validate again and insert |
+| GET /employees/export | Admin only. Stream the full directory as CSV |
+| GET /audit | Admin only. Latest 100 events, newest first |
+
+Example query — `GET /api/v1/employees?search=lee&department=Design&location=Remote&status=Active&sort=nama&order=asc&page=1&limit=10`.
+
+Search is case-insensitive literal matching across the five text fields. Filters are exact. Sort by a text field, status, joining_date, created_at (default), or salary (admin only). Order accepts asc or desc (default). Pages start at 1 with 10 records by default and a maximum of 100. The dashboard displays the last twelve calendar months in UTC. Records without a joining date are excluded from hiring trends.
+
+### Employee fields and CSV
+
+```csv
+employee_id,nama,role_title,team_division,location,salary,status,joining_date
+PF-9001,"Lee, Robin",Analyst,Finance,Remote,85000,Active,2025-03-12
+```
+
+The first five fields are required text up to 255 characters. employee_id must be unique. Salary is a required nonnegative whole number in USD. Optional status accepts Active, On leave or Inactive. Optional joining_date accepts YYYY-MM-DD or an empty value. JSON uses the same field names and numeric salary.
+
+Use UTF-8 CSV with a header and up to 500 rows. The browser accepts files up to 1.5 MB and the API accepts 2 MB of JSON for imports. Preview returns data containing row, data and issues. Fix all errors before confirming. Existing and repeated IDs are rejected. Inserts use upserts that cannot overwrite concurrent additions. Review the inserted count. Bulk operations are not transactional. Exports quote fields and prepend an apostrophe to spreadsheet formula prefixes.
+
+Errors include message and, where applicable, errors per field or data per CSV row. Common statuses include 400 invalid query or JSON, 401 missing or expired session, 403 forbidden, 404 missing record, 413 oversized body, 415 wrong content type, 422 invalid fields, 429 throttled and 503 database unavailable.
+
+## Verification
+
+```sh
 npm test
 npm run build
 ```
 
-Tes HTTP menggunakan database MongoDB sementara yang terpisah dari data aplikasi. Cakupan mencakup autentikasi, pembatasan akses, perubahan kata sandi, CRUD, validasi, duplikasi, impor, dan penyimpanan setelah MongoDB dimulai ulang.
+Integration tests start isolated MongoDB processes and Express on loopback ports. Provide a compatible MongoDB binary or allow its initial download. No Atlas connection is needed for tests. The older JSON importer is available via `npm run import:employees --workspace=backend -- /absolute/path/employees.json`.
 
-Untuk menjalankan hasil build dengan satu server Express:
+## Deployment
 
-```bash
-# Terminal pertama, bila menggunakan MongoDB lokal bawaan
-npm run db
+1. Provision MongoDB and a dedicated database user with read/write and index creation privileges for the target database. In Atlas, allow the server's outbound IP. Include the database name in the connection URI and percent-encode credentials.
+2. Configure private runtime variables from backend/.env.example. Set LOCAL_MONGODB=false, MONGODB_URI, NODE_ENV=production, HOST (typically 0.0.0.0 inside a container) and the platform PORT. Keep credentials out of source control and frontend variables.
+3. Install with `npm run setup` including development dependencies in the build environment, then run `npm run build`. Keep frontend/dist alongside backend. Run `npm start` from the root. Express serves both the static app and API.
+4. Terminate HTTPS at the platform or reverse proxy. Keep the API on the same origin. Production cookies require HTTPS. Configure health checks on /api/health. Provision named accounts privately and verify each role before sharing access.
+5. Back up the database, including auditLogs. The audit history stores action codes, timestamps and account or record identifiers only. Restrict database access and set a retention policy appropriate to your environment.
 
-# Terminal kedua
-npm start
-```
-
-Buka **http://127.0.0.1:5000**. Jika MongoDB eksternal sudah aktif, `npm run db` tidak diperlukan. `npm start` membutuhkan koneksi database yang sudah berjalan; perintah ini tidak mengunduh atau menjalankan MongoDB otomatis.
-
-## Struktur
-
-- `backend/app`: koneksi database, validasi, dan route Express.
-- `backend/database`: pengelola MongoDB lokal, seed, dan impor.
-- `backend/tests`: tes API dan persistensi MongoDB.
-- `frontend/src`: antarmuka React.
-- `postman`: koleksi pengujian API.
-
-Cadangan versi Laravel sebelum konversi tersimpan secara lokal di `deliverables/apple-hr-laravel-before-cpmk3.zip`, termasuk source, dependensi PHP, konfigurasi `.env`, frontend, dan ekspor karyawan. ZIP ini tidak dimasukkan ke Git dan berisi konfigurasi lokal; simpan sebagai cadangan pribadi. Untuk memulihkan versi lama, ekstrak ZIP ke folder terpisah. Database MariaDB lama tetap tersedia.
+If Atlas reports MongoServerSelectionError, verify the network access list, DNS, outbound connectivity, cluster availability and URI. Avoid sharing credentials in screenshots or logs.
